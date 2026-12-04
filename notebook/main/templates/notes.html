@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notes</title>
+
+    {% load django_bootstrap5 %}
+    {% bootstrap_css %}
+
+</head>
+<body>
+<div class="container-fluid mt-4">
+    <header class="d-flex justify-content-between align-items-center pb-3 mb-3 border-bottom">
+        <span class="text-muted small">Signed in as <strong>{{ request.user.username }}</strong></span>
+        <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-secondary btn-sm">Sign out</button>
+        </form>
+    </header>
+    <div class="row">
+    {% comment %} Left side bar {% endcomment %}
+    <div class="col">
+        <h2>Notes</h2>
+        <div class="container">
+            <ul class="list-group">
+                {% for note in notes %}
+                    <li class="list-group-item">
+                        <div class="row align-items-end">
+                            <a href="{% url 'note_edit' note.pk %}">
+                                <span class="note-title">{{ note.title|default:"Untitled" }}</span>
+                            </a>
+                        </div>
+                    </li>
+                {% empty %}
+                    <li class="list-group-item">No notes yet</li>
+                {% endfor %}
+            </ul>
+            <a class="btn btn-warning mt-4" href="{% url 'note_create' %}">+ New Note</a>
+        </div>
+    </div>
+    {% comment %} Main content area {% endcomment %}
+    <div class="col-md-8">
+        {% if not note and not show_create_form and not show_edit_form %}
+            <h1>Select a note</h1>
+            <p class="empty-state">Click on a note from the list to view its content.</p>
+        {% endif %}
+
+        {% if show_create_form or show_edit_form %}
+            <div class="note-form">
+                <h3>{% if show_edit_form %}Edit Note{% else %}New Note{% endif %}</h3>
+                <form method="post">
+                    {% csrf_token %}
+                    {{ form.title }}
+                    {{ form.text }}
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">Save</button>
+                        <button type="button" class="btn btn-danger" onclick="return confirm('Delete this note?')">Delete</button>
+                    </div>
+                </form>
+            </div>
+        {% endif %}
+        <div>
+    </div>
+    </div>
+</body>
+</html>
