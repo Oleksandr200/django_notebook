@@ -16,6 +16,7 @@ urlpatterns = [
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),
     path('', views.notes, name='notes'),
     path('new/', views.note_create, name='note_create'),
+    path('improve/', views.note_improve, name='note_improve'),
     path('<int:pk>/edit/', views.note_edit, name='note_edit'),
     path('<int:pk>/delete/', views.note_delete, name='note_delete'),
 ]
