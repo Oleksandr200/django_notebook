@@ -1,0 +1,101 @@
+<div class="col-md-8">
+    {% if not note and not show_create_form and not show_edit_form %}
+        <h1>Select a note</h1>
+        <p>Click on a note from the list to view its content.</p>
+    {% endif %}
+
+    {% if show_create_form or show_edit_form %}
+        <div>
+            <h3>{% if show_edit_form %}Edit Note{% else %}New Note{% endif %}</h3>
+            <form method="post">
+                {% csrf_token %}
+                {{ form.title }}
+                {{ form.text }}
+                <div
+                    id="improve-text-feedback"
+                    class="alert alert-danger d-none mt-2 mb-0"
+                    role="alert"
+                    data-textarea-id="{{ form.text.id_for_label }}"
+                ></div>
+                <span id="improve-text-status" class="visually-hidden" role="status" aria-live="polite"></span>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+                    <button type="submit" class="btn btn-primary">Save</button>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button
+                            type="button"
+                            id="improve-text-btn"
+                            class="btn btn-outline-secondary rounded-pill"
+                            data-improve-url="{% url 'note_improve' %}"
+                        >
+                            <span class="spinner-border spinner-border-sm d-none me-1" aria-hidden="true"></span>
+                            <span class="improve-btn-label">Improve text</span>
+                        </button>
+                        <button
+                            type="button"
+                            id="translate-uk-btn"
+                            class="btn btn-outline-secondary rounded-pill"
+                            data-translate-url="{% url 'note_translate_uk' %}"
+                        >
+                            <span class="spinner-border spinner-border-sm d-none me-1" aria-hidden="true"></span>
+                            <span class="translate-btn-label">Translate to Ukrainian</span>
+                        </button>
+                        <button
+                            type="button"
+                            id="summarize-text-btn"
+                            class="btn btn-outline-secondary rounded-pill"
+                            data-summarize-url="{% url 'note_summarize' %}"
+                        >
+                            <span class="spinner-border spinner-border-sm d-none me-1" aria-hidden="true"></span>
+                            <span class="summarize-btn-label">Summarize text</span>
+                        </button>
+                        <button
+                            type="button"
+                            id="extract-skills-btn"
+                            class="btn btn-outline-secondary rounded-pill"
+                            data-extract-skills-url="{% url 'note_extract_skills' %}"
+                        >
+                            <span class="spinner-border spinner-border-sm d-none me-1" aria-hidden="true"></span>
+                            <span class="extract-skills-btn-label">Extract technical skills</span>
+                        </button>
+                    </div>
+                    {% if show_edit_form and note %}
+                        <button
+                            type="button"
+                            class="btn btn-danger"
+                            data-bs-toggle="modal"
+                            data-bs-target="#delete-note-modal"
+                        >Delete</button>
+                    {% endif %}
+                </div>
+            </form>
+            {% if show_edit_form and note %}
+                <div
+                    class="modal fade"
+                    id="delete-note-modal"
+                    tabindex="-1"
+                    aria-labelledby="delete-modal-title"
+                    aria-hidden="true"
+                >
+                    <div class="modal-dialog modal-dialog-centered">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title" id="delete-modal-title">Delete this note?</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body">
+                                Are you sure you want to delete "{{ note.title|default:"Untitled" }}"? This action cannot be undone.
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                <form method="post" action="{% url 'note_delete' note.pk %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-danger">Delete</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    {% endif %}
+</div>

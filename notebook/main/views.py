@@ -16,6 +16,26 @@ IMPROVE_SYSTEM_PROMPT = (
     "formatting. Return only the improved note text without extra commentary."
 )
 
+TRANSLATE_UK_SYSTEM_PROMPT = (
+    "You are a helpful translator. Translate the user's note accurately into "
+    "Ukrainian (ISO 639-1 code uk), preserving the original meaning, tone, "
+    "and formatting. Return only the translated text without extra commentary."
+)
+
+SUMMARIZE_SYSTEM_PROMPT = (
+    "You are a helpful writing assistant. Summarize the user's note clearly "
+    "and concisely, capturing the key points while preserving the original "
+    "meaning and language. Return only the summary without extra commentary."
+)
+
+EXTRACT_SKILLS_SYSTEM_PROMPT = (
+    "You are a technical recruiter assistant. Extract all technical skills, "
+    "technologies, programming languages, frameworks, libraries, tools, "
+    "databases, cloud platforms, and technical methodologies mentioned in the "
+    "job vacancy text. Return a clean, deduplicated bulleted list of the "
+    "extracted technical skills without extra commentary."
+)
+
 
 @login_required
 def notes(request):
@@ -70,10 +90,8 @@ def note_delete(request, pk):
     return redirect("notes")
 
 
-@login_required
-@require_POST
-def note_improve(request):
-    """Send note text to the OpenAI API and return the improved text as JSON."""
+def _transform_note_text(request, *, system_prompt, empty_error, action_label):
+    """Validate request JSON, call OpenAI chat completions, and return JSON text."""
     try:
         payload = json.loads(request.body or "{}")
     except json.JSONDecodeError:
@@ -81,9 +99,7 @@ def note_improve(request):
 
     text = payload.get("text")
     if not isinstance(text, str) or not text.strip():
-        return JsonResponse(
-            {"error": "Please enter some note text to improve."}, status=400
-        )
+        return JsonResponse({"error": empty_error}, status=400)
 
     if not settings.OPENAI_API_KEY:
         return JsonResponse(
@@ -99,21 +115,71 @@ def note_improve(request):
         response = client.chat.completions.create(
             model=settings.OPENAI_MODEL,
             messages=[
-                {"role": "system", "content": IMPROVE_SYSTEM_PROMPT},
+                {"role": "system", "content": system_prompt},
                 {"role": "user", "content": text},
             ],
         )
     except OpenAIError as exc:
-        return JsonResponse({"error": f"Failed to improve text: {exc}"}, status=502)
+        return JsonResponse(
+            {"error": f"Failed to {action_label} text: {exc}"}, status=502
+        )
 
-    improved_text = (
+    result_text = (
         (response.choices[0].message.content or "").strip()
         if response.choices
         else ""
     )
-    if not improved_text:
+    if not result_text:
         return JsonResponse(
             {"error": "OpenAI returned an empty response."}, status=502
         )
 
-    return JsonResponse({"text": improved_text})
+    return JsonResponse({"text": result_text})
+
+
+@login_required
+@require_POST
+def note_improve(request):
+    """Send note text to the OpenAI API and return the improved text as JSON."""
+    return _transform_note_text(
+        request,
+        system_prompt=IMPROVE_SYSTEM_PROMPT,
+        empty_error="Please enter some note text to improve.",
+        action_label="improve",
+    )
+
+
+@login_required
+@require_POST
+def note_translate_uk(request):
+    """Translate note text to Ukrainian using the configured OpenAI model."""
+    return _transform_note_text(
+        request,
+        system_prompt=TRANSLATE_UK_SYSTEM_PROMPT,
+        empty_error="Please enter some note text to translate.",
+        action_label="translate",
+    )
+
+
+@login_required
+@require_POST
+def note_summarize(request):
+    """Summarize note text using the configured OpenAI model."""
+    return _transform_note_text(
+        request,
+        system_prompt=SUMMARIZE_SYSTEM_PROMPT,
+        empty_error="Please enter some note text to summarize.",
+        action_label="summarize",
+    )
+
+
+@login_required
+@require_POST
+def note_extract_skills(request):
+    """Extract technical skills from a job vacancy note using the configured OpenAI model."""
+    return _transform_note_text(
+        request,
+        system_prompt=EXTRACT_SKILLS_SYSTEM_PROMPT,
+        empty_error="Please enter a job vacancy text to extract technical skills from.",
+        action_label="extract skills from",
+    )

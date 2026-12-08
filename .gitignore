@@ -11,3 +11,12 @@ wheels/
 
 # Environment variables
 .env
+
+# Collected static files (STATIC_ROOT)
+/notebook/static/
+
+# Django migrations
+/migrations/
+
+# SQLite database
+notebook/db.sqlite3

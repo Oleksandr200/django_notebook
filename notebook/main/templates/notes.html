@@ -6,8 +6,8 @@
     <title>Notes</title>
 
     {% load django_bootstrap5 %}
+    {% load static %}
     {% bootstrap_css %}
-
 </head>
 <body>
 <div class="container-fluid p-4">
@@ -19,171 +19,15 @@
         </form>
     </header>
     <div class="row">
-    {% comment %} Left side bar {% endcomment %}
     <div class="col">
-        <div class="container">
-            <h2>Notes</h2>
-            <ul class="list-group">
-                {% for note in notes %}
-                    <li class="list-group-item">
-                        <div>
-                            <a href="{% url 'note_edit' note.pk %}" class="text-decoration-none active color-dark">
-                                <span>{{ note.title|default:"Untitled" }}</span>
-                            </a>
-                        </div>
-                    </li>
-                {% empty %}
-                    <li class="list-group-item">No notes yet</li>
-                {% endfor %}
-            </ul>
-            <a class="btn btn-primary mt-4" href="{% url 'note_create' %}">+ New Note</a>
-        </div>
+        {% include "side_bar.html" %}
     </div>
-    {% comment %} Main content area {% endcomment %}
-    <div class="col-md-8">
-        {% if not note and not show_create_form and not show_edit_form %}
-            <h1>Select a note</h1>
-            <p>Click on a note from the list to view its content.</p>
-        {% endif %}
-
-        {% if show_create_form or show_edit_form %}
-            <div>
-                <h3>{% if show_edit_form %}Edit Note{% else %}New Note{% endif %}</h3>
-                <form method="post">
-                    {% csrf_token %}
-                    {{ form.title }}
-                    {{ form.text }}
-                    <div id="improve-text-feedback" class="alert alert-danger d-none mt-2 mb-0" role="alert"></div>
-                    <span id="improve-text-status" class="visually-hidden" role="status" aria-live="polite"></span>
-                    <div class="d-flex justify-content-start gap-2 mt-3">
-                        <button type="submit" class="btn btn-primary">Save</button>
-                        <button
-                            type="button"
-                            id="improve-text-btn"
-                            class="btn btn-outline-secondary"
-                            data-improve-url="{% url 'note_improve' %}"
-                        >
-                            <span class="spinner-border spinner-border-sm d-none me-1" aria-hidden="true"></span>
-                            <span class="improve-btn-label">Improve text</span>
-                        </button>
-                        {% if show_edit_form and note %}
-                            <button
-                                type="button"
-                                class="btn btn-danger"
-                                data-bs-toggle="modal"
-                                data-bs-target="#delete-note-modal"
-                            >Delete</button>
-                        {% endif %}
-                    </div>
-                </form>
-                {% if show_edit_form and note %}
-                    <div
-                        class="modal fade"
-                        id="delete-note-modal"
-                        tabindex="-1"
-                        aria-labelledby="delete-modal-title"
-                        aria-hidden="true"
-                    >
-                        <div class="modal-dialog modal-dialog-centered">
-                            <div class="modal-content">
-                                <div class="modal-header">
-                                    <h5 class="modal-title" id="delete-modal-title">Delete this note?</h5>
-                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                                </div>
-                                <div class="modal-body">
-                                    Are you sure you want to delete "{{ note.title|default:"Untitled" }}"? This action cannot be undone.
-                                </div>
-                                <div class="modal-footer">
-                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                                    <form method="post" action="{% url 'note_delete' note.pk %}">
-                                        {% csrf_token %}
-                                        <button type="submit" class="btn btn-danger">Delete</button>
-                                    </form>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                {% endif %}
-            </div>
-        {% endif %}
-    </div>
+        {% include "note.html" %}
     </div>
 </div>
-{% bootstrap_javascript %}
-{% if show_create_form or show_edit_form %}
-<script>
-    const improveBtn = document.getElementById("improve-text-btn");
-    const noteTextarea = document.getElementById("{{ form.text.id_for_label|escapejs }}");
-    const improveFeedback = document.getElementById("improve-text-feedback");
-    const improveStatus = document.getElementById("improve-text-status");
-
-    if (improveBtn && noteTextarea) {
-        const improveSpinner = improveBtn.querySelector(".spinner-border");
-        const improveLabel = improveBtn.querySelector(".improve-btn-label");
-        const noteForm = improveBtn.closest("form");
-
-        const showImproveError = (message) => {
-            if (!improveFeedback) return;
-            improveFeedback.textContent = message;
-            improveFeedback.classList.remove("d-none");
-        };
-
-        const clearImproveError = () => {
-            if (!improveFeedback) return;
-            improveFeedback.textContent = "";
-            improveFeedback.classList.add("d-none");
-        };
-
-        noteTextarea.addEventListener("input", clearImproveError);
-
-        improveBtn.addEventListener("click", async () => {
-            clearImproveError();
-            const text = noteTextarea.value;
-            if (!text.trim()) {
-                showImproveError("Please enter some note text to improve.");
-                noteTextarea.focus();
-                return;
-            }
-
-            const csrfInput = noteForm?.querySelector('[name="csrfmiddlewaretoken"]');
-            improveBtn.disabled = true;
-            noteTextarea.readOnly = true;
-            improveSpinner?.classList.remove("d-none");
-            if (improveLabel) improveLabel.textContent = "Improving...";
-            if (improveStatus) improveStatus.textContent = "Improving note text...";
-
-            try {
-                const response = await fetch(improveBtn.dataset.improveUrl, {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        "X-CSRFToken": csrfInput ? csrfInput.value : "",
-                    },
-                    body: JSON.stringify({ text }),
-                });
-
-                const data = await response.json().catch(() => ({}));
-                if (!response.ok) {
-                    throw new Error(data.error || "Failed to improve text.");
-                }
-
-                if (typeof data.text === "string") {
-                    noteTextarea.value = data.text;
-                    noteTextarea.dispatchEvent(new Event("input", { bubbles: true }));
-                    if (improveStatus) improveStatus.textContent = "Note text improved.";
-                }
-            } catch (error) {
-                showImproveError(error.message || "Failed to improve text.");
-                if (improveStatus) improveStatus.textContent = "Failed to improve note text.";
-            } finally {
-                improveBtn.disabled = false;
-                noteTextarea.readOnly = false;
-                improveSpinner?.classList.add("d-none");
-                if (improveLabel) improveLabel.textContent = "Improve text";
-            }
-        });
-    }
-</script>
-{% endif %}
+    {% bootstrap_javascript %}
+    {% if show_create_form or show_edit_form %}
+    <script src="{% static 'fetch_ai.js' %}"></script>
+    {% endif %}
 </body>
 </html>

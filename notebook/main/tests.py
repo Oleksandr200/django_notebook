@@ -1,8 +1,10 @@
 import json
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from django.contrib.auth import get_user_model
+from django.contrib.staticfiles import finders
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from openai import OpenAIError
@@ -224,3 +226,349 @@ class NoteImproveTests(TestCase):
 
         self.assertEqual(response.status_code, 502)
         self.assertIn('Failed to improve text', response.json()['error'])
+
+
+class NoteTranslateUkTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username='testuser',
+            password='secure-password-123',
+        )
+        self.note = Note.objects.create(title='Draft', text='Hello world')
+        self.url = reverse('note_translate_uk')
+
+    def test_translate_requires_authentication(self):
+        response = self.client.post(
+            self.url,
+            data=json.dumps({'text': 'Hello'}),
+            content_type='application/json',
+        )
+        self.assertRedirects(response, f"{reverse('login')}?next={self.url}")
+
+    def test_translate_get_is_not_allowed(self):
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 405)
+
+    def test_translate_button_rendered_on_create_and_edit_pages(self):
+        self.client.force_login(self.user)
+        for page_url in [reverse('note_create'), reverse('note_edit', args=[self.note.pk])]:
+            response = self.client.get(page_url)
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, 'id="translate-uk-btn"')
+            self.assertContains(response, f'data-translate-url="{self.url}"')
+            self.assertContains(response, 'Translate to Ukrainian')
+
+    def test_translate_invalid_json_returns_400(self):
+        self.client.force_login(self.user)
+        response = self.client.post(
+            self.url,
+            data='not-json',
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_translate_empty_text_returns_400(self):
+        self.client.force_login(self.user)
+        response = self.client.post(
+            self.url,
+            data=json.dumps({'text': '   '}),
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 400)
+
+    @override_settings(OPENAI_API_KEY='')
+    def test_translate_missing_api_key_returns_503(self):
+        self.client.force_login(self.user)
+        response = self.client.post(
+            self.url,
+            data=json.dumps({'text': 'Hello world'}),
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 503)
+
+    @override_settings(OPENAI_API_KEY='test-key', OPENAI_MODEL='gpt-test', OPENAI_BASE_URL='')
+    @patch('main.views.OpenAI')
+    def test_translate_success_returns_ukrainian_text(self, mock_openai_cls):
+        mock_client = MagicMock()
+        mock_client.chat.completions.create.return_value = SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content='Привіт, світе'))]
+        )
+        mock_openai_cls.return_value = mock_client
+
+        self.client.force_login(self.user)
+        response = self.client.post(
+            self.url,
+            data=json.dumps({'text': 'Hello world'}),
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {'text': 'Привіт, світе'})
+        mock_openai_cls.assert_called_once_with(api_key='test-key')
+        mock_client.chat.completions.create.assert_called_once()
+        _, kwargs = mock_client.chat.completions.create.call_args
+        self.assertEqual(kwargs['model'], 'gpt-test')
+        self.assertIn('Ukrainian', kwargs['messages'][0]['content'])
+        self.assertEqual(kwargs['messages'][-1], {'role': 'user', 'content': 'Hello world'})
+
+    @override_settings(OPENAI_API_KEY='test-key', OPENAI_MODEL='gpt-test', OPENAI_BASE_URL='')
+    @patch('main.views.OpenAI')
+    def test_translate_openai_error_returns_502(self, mock_openai_cls):
+        mock_client = MagicMock()
+        mock_client.chat.completions.create.side_effect = OpenAIError('API failure')
+        mock_openai_cls.return_value = mock_client
+
+        self.client.force_login(self.user)
+        response = self.client.post(
+            self.url,
+            data=json.dumps({'text': 'Hello world'}),
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 502)
+        self.assertIn('Failed to translate text', response.json()['error'])
+
+
+class NoteSummarizeTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username='testuser',
+            password='secure-password-123',
+        )
+        self.note = Note.objects.create(title='Long note', text='Long detailed note text')
+        self.url = reverse('note_summarize')
+
+    def test_summarize_requires_authentication(self):
+        response = self.client.post(
+            self.url,
+            data=json.dumps({'text': 'Long detailed note text'}),
+            content_type='application/json',
+        )
+        self.assertRedirects(response, f"{reverse('login')}?next={self.url}")
+
+    def test_summarize_get_is_not_allowed(self):
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 405)
+
+    def test_summarize_button_rendered_on_create_and_edit_pages(self):
+        self.client.force_login(self.user)
+        for page_url in [reverse('note_create'), reverse('note_edit', args=[self.note.pk])]:
+            response = self.client.get(page_url)
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, 'id="summarize-text-btn"')
+            self.assertContains(response, f'data-summarize-url="{self.url}"')
+            self.assertContains(response, 'Summarize text')
+
+    def test_summarize_invalid_json_returns_400(self):
+        self.client.force_login(self.user)
+        response = self.client.post(
+            self.url,
+            data='not-json',
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_summarize_empty_text_returns_400(self):
+        self.client.force_login(self.user)
+        response = self.client.post(
+            self.url,
+            data=json.dumps({'text': '   '}),
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 400)
+
+    @override_settings(OPENAI_API_KEY='')
+    def test_summarize_missing_api_key_returns_503(self):
+        self.client.force_login(self.user)
+        response = self.client.post(
+            self.url,
+            data=json.dumps({'text': 'Long detailed note text'}),
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 503)
+
+    @override_settings(OPENAI_API_KEY='test-key', OPENAI_MODEL='gpt-test', OPENAI_BASE_URL='')
+    @patch('main.views.OpenAI')
+    def test_summarize_success_returns_summary_text(self, mock_openai_cls):
+        mock_client = MagicMock()
+        mock_client.chat.completions.create.return_value = SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content='Short summary.'))]
+        )
+        mock_openai_cls.return_value = mock_client
+
+        self.client.force_login(self.user)
+        response = self.client.post(
+            self.url,
+            data=json.dumps({'text': 'Long detailed note text'}),
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {'text': 'Short summary.'})
+        mock_openai_cls.assert_called_once_with(api_key='test-key')
+        mock_client.chat.completions.create.assert_called_once()
+        _, kwargs = mock_client.chat.completions.create.call_args
+        self.assertEqual(kwargs['model'], 'gpt-test')
+        self.assertIn('Summarize', kwargs['messages'][0]['content'])
+        self.assertEqual(
+            kwargs['messages'][-1],
+            {'role': 'user', 'content': 'Long detailed note text'},
+        )
+
+    @override_settings(OPENAI_API_KEY='test-key', OPENAI_MODEL='gpt-test', OPENAI_BASE_URL='')
+    @patch('main.views.OpenAI')
+    def test_summarize_openai_error_returns_502(self, mock_openai_cls):
+        mock_client = MagicMock()
+        mock_client.chat.completions.create.side_effect = OpenAIError('API failure')
+        mock_openai_cls.return_value = mock_client
+
+        self.client.force_login(self.user)
+        response = self.client.post(
+            self.url,
+            data=json.dumps({'text': 'Long detailed note text'}),
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 502)
+        self.assertIn('Failed to summarize text', response.json()['error'])
+
+
+class NoteExtractSkillsTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username='testuser',
+            password='secure-password-123',
+        )
+        self.note = Note.objects.create(
+            title='Backend Vacancy',
+            text='Looking for Python, Django, PostgreSQL, and Docker experience.',
+        )
+        self.url = reverse('note_extract_skills')
+
+    def test_extract_skills_requires_authentication(self):
+        response = self.client.post(
+            self.url,
+            data=json.dumps({'text': self.note.text}),
+            content_type='application/json',
+        )
+        self.assertRedirects(response, f"{reverse('login')}?next={self.url}")
+
+    def test_extract_skills_get_is_not_allowed(self):
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 405)
+
+    def test_extract_skills_button_rendered_on_create_and_edit_pages(self):
+        self.client.force_login(self.user)
+        for page_url in [reverse('note_create'), reverse('note_edit', args=[self.note.pk])]:
+            response = self.client.get(page_url)
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, 'id="extract-skills-btn"')
+            self.assertContains(response, f'data-extract-skills-url="{self.url}"')
+            self.assertContains(response, 'Extract technical skills')
+
+    def test_extract_skills_invalid_json_returns_400(self):
+        self.client.force_login(self.user)
+        response = self.client.post(
+            self.url,
+            data='not-json',
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_extract_skills_empty_text_returns_400(self):
+        self.client.force_login(self.user)
+        response = self.client.post(
+            self.url,
+            data=json.dumps({'text': '   '}),
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 400)
+
+    @override_settings(OPENAI_API_KEY='')
+    def test_extract_skills_missing_api_key_returns_503(self):
+        self.client.force_login(self.user)
+        response = self.client.post(
+            self.url,
+            data=json.dumps({'text': self.note.text}),
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 503)
+
+    @override_settings(OPENAI_API_KEY='test-key', OPENAI_MODEL='gpt-test', OPENAI_BASE_URL='')
+    @patch('main.views.OpenAI')
+    def test_extract_skills_success_returns_extracted_skills(self, mock_openai_cls):
+        mock_client = MagicMock()
+        mock_client.chat.completions.create.return_value = SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(content='- Python\n- Django\n- PostgreSQL\n- Docker')
+                )
+            ]
+        )
+        mock_openai_cls.return_value = mock_client
+
+        self.client.force_login(self.user)
+        response = self.client.post(
+            self.url,
+            data=json.dumps({'text': self.note.text}),
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {'text': '- Python\n- Django\n- PostgreSQL\n- Docker'},
+        )
+        mock_openai_cls.assert_called_once_with(api_key='test-key')
+        mock_client.chat.completions.create.assert_called_once()
+        _, kwargs = mock_client.chat.completions.create.call_args
+        self.assertEqual(kwargs['model'], 'gpt-test')
+        self.assertIn('technical skills', kwargs['messages'][0]['content'])
+        self.assertEqual(
+            kwargs['messages'][-1],
+            {'role': 'user', 'content': self.note.text},
+        )
+
+    @override_settings(OPENAI_API_KEY='test-key', OPENAI_MODEL='gpt-test', OPENAI_BASE_URL='')
+    @patch('main.views.OpenAI')
+    def test_extract_skills_openai_error_returns_502(self, mock_openai_cls):
+        mock_client = MagicMock()
+        mock_client.chat.completions.create.side_effect = OpenAIError('API failure')
+        mock_openai_cls.return_value = mock_client
+
+        self.client.force_login(self.user)
+        response = self.client.post(
+            self.url,
+            data=json.dumps({'text': self.note.text}),
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 502)
+        self.assertIn('Failed to extract skills from text', response.json()['error'])
+
+
+class StaticFetchAiScriptTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username='testuser',
+            password='secure-password-123',
+        )
+        self.note = Note.objects.create(title='Test', text='Body')
+
+    def test_editor_pages_include_static_fetch_ai_script_and_textarea_id(self):
+        self.client.force_login(self.user)
+        for page_url in [reverse('note_create'), reverse('note_edit', args=[self.note.pk])]:
+            response = self.client.get(page_url)
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, 'src="/static/fetch_ai.js"')
+            self.assertContains(response, 'data-textarea-id="id_text"')
+
+    def test_fetch_ai_js_contains_no_django_template_tags(self):
+        script_path = finders.find('fetch_ai.js')
+        self.assertIsNotNone(script_path)
+        content = Path(script_path).read_text(encoding='utf-8')
+        self.assertNotIn('{{', content)
+        self.assertNotIn('{%', content)

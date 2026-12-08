@@ -17,6 +17,9 @@ urlpatterns = [
     path('', views.notes, name='notes'),
     path('new/', views.note_create, name='note_create'),
     path('improve/', views.note_improve, name='note_improve'),
+    path('translate-uk/', views.note_translate_uk, name='note_translate_uk'),
+    path('summarize/', views.note_summarize, name='note_summarize'),
+    path('extract-skills/', views.note_extract_skills, name='note_extract_skills'),
     path('<int:pk>/edit/', views.note_edit, name='note_edit'),
     path('<int:pk>/delete/', views.note_delete, name='note_delete'),
 ]

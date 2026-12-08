@@ -1,0 +1,17 @@
+<div class="col">
+    <div class="container">
+        <h2>Notes</h2>
+        <ul class="list-group">
+            {% for note in notes %}
+                <li class="list-group-item {% if note.pk == editing_note.pk %}active{% endif %} p-0">
+                    <a href="{% url 'note_edit' note.pk %}" class="text-decoration-none d-block w-100 p-2 {% if note.pk == editing_note.pk %}text-white{% endif %}">
+                        {{ note.title|default:"Untitled" }}
+                    </a>
+                </li>
+            {% empty %}
+                <li class="list-group-item">No notes yet</li>
+            {% endfor %}
+        </ul>
+        <a class="btn btn-primary mt-4" href="{% url 'note_create' %}">+ New Note</a>
+    </div>
+</div>
