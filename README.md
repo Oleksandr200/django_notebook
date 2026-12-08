@@ -2,6 +2,8 @@
 
 A simple, Bootstrap-styled note-taking application built with Django 6.1.4. Create, edit, and delete your personal notes with secure user authentication.
 
+**Live deployment (AWS Elastic Beanstalk):** http://django-notebook-env.eba-kupsmktb.eu-north-1.elasticbeanstalk.com
+
 ![Python](https://img.shields.io/badge/Python-3.14+-blue.svg)
 ![Django](https://img.shields.io/badge/Django-6.1.4-green.svg)
 ![Bootstrap](https://img.shields.io/badge/Bootstrap-5-purple.svg)
@@ -201,7 +203,13 @@ uv pip install gunicorn
 uv run gunicorn notebook.wsgi:application
 ```
 
-Or deploy to any platform supporting Python WSGI applications (Heroku, Railway, Render, Docker, etc.).
+Or deploy to any platform supporting Python WSGI applications (AWS Elastic Beanstalk, Heroku, Railway, Render, Docker, etc.).
+
+### Live Deployment (AWS)
+
+This project is deployed to AWS Elastic Beanstalk at:
+
+- http://django-notebook-env.eba-kupsmktb.eu-north-1.elasticbeanstalk.com
 
 ## Contributing
 
