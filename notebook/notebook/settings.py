@@ -45,7 +45,7 @@ _load_dotenv_file(BASE_DIR / ".env")
 SECRET_KEY = "django-insecure-_5el-y95zztjgp*g(meup#y%gj_8mrut9!i9h(x8)j_u#@3u%9"
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = False
 
 ALLOWED_HOSTS = ["*"]
 
@@ -98,9 +98,17 @@ WSGI_APPLICATION = "notebook.wsgi.application"
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
 DATABASES = {
+    # "default": {
+    #     "ENGINE": "django.db.backends.sqlite3",
+    #     "NAME": BASE_DIR / "db.sqlite3",
+    # }
     "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": "postgres",
+        "USER": "masteruser",
+        "PASSWORD": os.environ.get("DB_MASTER_PASSWORD", ""),
+        "HOST": "django-notebook.ct8u8ia6yejx.eu-north-1.rds.amazonaws.com",
+        "PORT": "5432",
     }
 }
 

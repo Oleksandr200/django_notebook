@@ -7,7 +7,7 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 from openai import OpenAI, OpenAIError
 
-from .models import Note
+from .models import Note, Category
 from .forms import NoteForm
 
 IMPROVE_SYSTEM_PROMPT = (
@@ -40,7 +40,9 @@ EXTRACT_SKILLS_SYSTEM_PROMPT = (
 @login_required
 def notes(request):
     notes = Note.objects.all().order_by("-created_at")
-    return render(request, "notes.html", {"notes": notes})
+    categories = Category.objects.all()
+    print(f"categories: {categories}")
+    return render(request, "notes.html", {"notes": notes, "categories": categories})
 
 
 @login_required
@@ -53,8 +55,17 @@ def note_create(request):
     else:
         form = NoteForm()
     notes = Note.objects.all().order_by("-created_at")
+    categories = Category.objects.all()
+
     return render(
-        request, "notes.html", {"form": form, "notes": notes, "show_create_form": True}
+        request,
+        "notes.html",
+        {
+            "form": form,
+            "notes": notes,
+            "categories": categories,
+            "show_create_form": True,
+        },
     )
 
 
@@ -69,6 +80,8 @@ def note_edit(request, pk):
     else:
         form = NoteForm(instance=note)
     notes = Note.objects.all().order_by("-created_at")
+    categories = Category.objects.all()
+
     return render(
         request,
         "notes.html",
@@ -76,6 +89,8 @@ def note_edit(request, pk):
             "form": form,
             "note": note,
             "notes": notes,
+            "categories": categories,
+            "category_id": note.category.id if note.category else None,
             "show_edit_form": True,
             "editing_note": note,
         },
@@ -102,9 +117,7 @@ def _transform_note_text(request, *, system_prompt, empty_error, action_label):
         return JsonResponse({"error": empty_error}, status=400)
 
     if not settings.OPENAI_API_KEY:
-        return JsonResponse(
-            {"error": "OpenAI API key is not configured."}, status=503
-        )
+        return JsonResponse({"error": "OpenAI API key is not configured."}, status=503)
 
     client_kwargs = {"api_key": settings.OPENAI_API_KEY}
     if settings.OPENAI_BASE_URL:
@@ -125,14 +138,10 @@ def _transform_note_text(request, *, system_prompt, empty_error, action_label):
         )
 
     result_text = (
-        (response.choices[0].message.content or "").strip()
-        if response.choices
-        else ""
+        (response.choices[0].message.content or "").strip() if response.choices else ""
     )
     if not result_text:
-        return JsonResponse(
-            {"error": "OpenAI returned an empty response."}, status=502
-        )
+        return JsonResponse({"error": "OpenAI returned an empty response."}, status=502)
 
     return JsonResponse({"text": result_text})
 

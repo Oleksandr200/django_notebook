@@ -10,7 +10,7 @@
     {% bootstrap_css %}
 </head>
 <body>
-<div class="container-fluid p-4">
+<div class="container-md p-5">
     <header class="d-flex justify-content-between align-items-center pb-3 mb-3 border-bottom">
         <span class="text-muted small">Signed in as <strong>{{ request.user.username }}</strong></span>
         <form method="post" action="{% url 'logout' %}">

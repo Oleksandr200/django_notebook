@@ -11,6 +11,7 @@
                 {% csrf_token %}
                 {{ form.title }}
                 {{ form.text }}
+                {{ form.category }}
                 <div
                     id="improve-text-feedback"
                     class="alert alert-danger d-none mt-2 mb-0"
@@ -19,12 +20,12 @@
                 ></div>
                 <span id="improve-text-status" class="visually-hidden" role="status" aria-live="polite"></span>
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
-                    <button type="submit" class="btn btn-primary">Save</button>
+                    <button type="submit" class="btn btn-primary rounded-pill">Save</button>
                     <div class="d-flex flex-wrap gap-2">
                         <button
                             type="button"
                             id="improve-text-btn"
-                            class="btn btn-outline-secondary rounded-pill"
+                            class="btn btn-outline-secondary rounded-pill btn-sm"
                             data-improve-url="{% url 'note_improve' %}"
                         >
                             <span class="spinner-border spinner-border-sm d-none me-1" aria-hidden="true"></span>
@@ -33,7 +34,7 @@
                         <button
                             type="button"
                             id="translate-uk-btn"
-                            class="btn btn-outline-secondary rounded-pill"
+                            class="btn btn-outline-secondary rounded-pill btn-sm"
                             data-translate-url="{% url 'note_translate_uk' %}"
                         >
                             <span class="spinner-border spinner-border-sm d-none me-1" aria-hidden="true"></span>
@@ -42,7 +43,7 @@
                         <button
                             type="button"
                             id="summarize-text-btn"
-                            class="btn btn-outline-secondary rounded-pill"
+                            class="btn btn-outline-secondary rounded-pill btn-sm"
                             data-summarize-url="{% url 'note_summarize' %}"
                         >
                             <span class="spinner-border spinner-border-sm d-none me-1" aria-hidden="true"></span>
@@ -51,7 +52,7 @@
                         <button
                             type="button"
                             id="extract-skills-btn"
-                            class="btn btn-outline-secondary rounded-pill"
+                            class="btn btn-outline-secondary rounded-pill btn-sm"
                             data-extract-skills-url="{% url 'note_extract_skills' %}"
                         >
                             <span class="spinner-border spinner-border-sm d-none me-1" aria-hidden="true"></span>
@@ -61,7 +62,7 @@
                     {% if show_edit_form and note %}
                         <button
                             type="button"
-                            class="btn btn-danger"
+                            class="btn btn-danger rounded-pill"
                             data-bs-toggle="modal"
                             data-bs-target="#delete-note-modal"
                         >Delete</button>
