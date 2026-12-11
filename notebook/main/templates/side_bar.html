@@ -2,6 +2,8 @@
     <div class="container">
         <h2>Notes</h2>
         {% for category in categories %}
+        {% if category.name == "Secrets" and not perms.contenttypes.view_contenttype %}
+        {% else %}
         <div class="accordion accordion" id="accordionNotes">
             <div class="accordion-item">
                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse{{ category.id}}" aria-expanded="false">
@@ -12,7 +14,7 @@
                         {% for note in notes %}
                         {% if note.category.id == category.id %}
                             <a href="{% url 'note_edit' note.pk %}" class="text-decoration-none d-block w-100 p-2 {% if note.pk == editing_note.pk %}mark{% endif %}">
-                                {{ note.title|default:"Untitled" }}
+                                <i class="fa-solid fa-play"></i>&nbsp;{{ note.title|default:"Untitled" }}
                             </a>
                         {% endif %}
                         {% empty %}
@@ -22,6 +24,7 @@
                 </div>
             </div>
         </div>
+        {% endif %}
         {% endfor %}
 
         {% for note in notes %}

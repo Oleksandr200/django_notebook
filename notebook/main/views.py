@@ -41,7 +41,6 @@ EXTRACT_SKILLS_SYSTEM_PROMPT = (
 def notes(request):
     notes = Note.objects.all().order_by("-created_at")
     categories = Category.objects.all()
-    print(f"categories: {categories}")
     return render(request, "notes.html", {"notes": notes, "categories": categories})
 
 
