@@ -240,7 +240,7 @@ class NoteImproveTests(TestCase):
         self.assertEqual(response.status_code, 503)
 
     @override_settings(OPENAI_API_KEY='test-key', OPENAI_MODEL='gpt-test', OPENAI_BASE_URL='')
-    @patch('main.views.OpenAI')
+    @patch('main.ai_services.OpenAI')
     def test_improve_success_returns_improved_text(self, mock_openai_cls):
         mock_client = MagicMock()
         mock_client.chat.completions.create.return_value = SimpleNamespace(
@@ -264,7 +264,7 @@ class NoteImproveTests(TestCase):
         self.assertEqual(kwargs['messages'][-1], {'role': 'user', 'content': 'raw note text'})
 
     @override_settings(OPENAI_API_KEY='test-key', OPENAI_MODEL='gpt-test', OPENAI_BASE_URL='')
-    @patch('main.views.OpenAI')
+    @patch('main.ai_services.OpenAI')
     def test_improve_openai_error_returns_502(self, mock_openai_cls):
         mock_client = MagicMock()
         mock_client.chat.completions.create.side_effect = OpenAIError('API failure')
@@ -341,7 +341,7 @@ class NoteTranslateUkTests(TestCase):
         self.assertEqual(response.status_code, 503)
 
     @override_settings(OPENAI_API_KEY='test-key', OPENAI_MODEL='gpt-test', OPENAI_BASE_URL='')
-    @patch('main.views.OpenAI')
+    @patch('main.ai_services.OpenAI')
     def test_translate_success_returns_ukrainian_text(self, mock_openai_cls):
         mock_client = MagicMock()
         mock_client.chat.completions.create.return_value = SimpleNamespace(
@@ -366,7 +366,7 @@ class NoteTranslateUkTests(TestCase):
         self.assertEqual(kwargs['messages'][-1], {'role': 'user', 'content': 'Hello world'})
 
     @override_settings(OPENAI_API_KEY='test-key', OPENAI_MODEL='gpt-test', OPENAI_BASE_URL='')
-    @patch('main.views.OpenAI')
+    @patch('main.ai_services.OpenAI')
     def test_translate_openai_error_returns_502(self, mock_openai_cls):
         mock_client = MagicMock()
         mock_client.chat.completions.create.side_effect = OpenAIError('API failure')
@@ -443,7 +443,7 @@ class NoteSummarizeTests(TestCase):
         self.assertEqual(response.status_code, 503)
 
     @override_settings(OPENAI_API_KEY='test-key', OPENAI_MODEL='gpt-test', OPENAI_BASE_URL='')
-    @patch('main.views.OpenAI')
+    @patch('main.ai_services.OpenAI')
     def test_summarize_success_returns_summary_text(self, mock_openai_cls):
         mock_client = MagicMock()
         mock_client.chat.completions.create.return_value = SimpleNamespace(
@@ -471,7 +471,7 @@ class NoteSummarizeTests(TestCase):
         )
 
     @override_settings(OPENAI_API_KEY='test-key', OPENAI_MODEL='gpt-test', OPENAI_BASE_URL='')
-    @patch('main.views.OpenAI')
+    @patch('main.ai_services.OpenAI')
     def test_summarize_openai_error_returns_502(self, mock_openai_cls):
         mock_client = MagicMock()
         mock_client.chat.completions.create.side_effect = OpenAIError('API failure')
@@ -551,7 +551,7 @@ class NoteExtractSkillsTests(TestCase):
         self.assertEqual(response.status_code, 503)
 
     @override_settings(OPENAI_API_KEY='test-key', OPENAI_MODEL='gpt-test', OPENAI_BASE_URL='')
-    @patch('main.views.OpenAI')
+    @patch('main.ai_services.OpenAI')
     def test_extract_skills_success_returns_extracted_skills(self, mock_openai_cls):
         mock_client = MagicMock()
         mock_client.chat.completions.create.return_value = SimpleNamespace(
@@ -586,7 +586,7 @@ class NoteExtractSkillsTests(TestCase):
         )
 
     @override_settings(OPENAI_API_KEY='test-key', OPENAI_MODEL='gpt-test', OPENAI_BASE_URL='')
-    @patch('main.views.OpenAI')
+    @patch('main.ai_services.OpenAI')
     def test_extract_skills_openai_error_returns_502(self, mock_openai_cls):
         mock_client = MagicMock()
         mock_client.chat.completions.create.side_effect = OpenAIError('API failure')
@@ -616,11 +616,11 @@ class StaticFetchAiScriptTests(TestCase):
         for page_url in [reverse('note_create'), reverse('note_edit', args=[self.note.pk])]:
             response = self.client.get(page_url)
             self.assertEqual(response.status_code, 200)
-            self.assertContains(response, 'src="/static/fetch_ai.js"')
+            self.assertContains(response, 'src="/static/js/fetch_ai.js"')
             self.assertContains(response, 'data-textarea-id="id_text"')
 
     def test_fetch_ai_js_contains_no_django_template_tags(self):
-        script_path = finders.find('fetch_ai.js')
+        script_path = finders.find('js/fetch_ai.js')
         self.assertIsNotNone(script_path)
         content = Path(script_path).read_text(encoding='utf-8')
         self.assertNotIn('{{', content)

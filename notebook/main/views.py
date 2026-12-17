@@ -85,6 +85,7 @@ class NotesEditView(LoginRequiredMixin, UpdateView):
 class NoteDeleteView(LoginRequiredMixin, DeleteView):
     """View for deleting a note."""
 
+    http_method_names = ["post"]
     model = Note
     success_url = reverse_lazy("notes")
 
