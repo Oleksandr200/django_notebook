@@ -38,6 +38,59 @@ class AuthenticationTests(TestCase):
         self.assertContains(response, 'autocomplete="username"')
         self.assertContains(response, 'autocomplete="current-password"')
         self.assertContains(response, 'Sign in')
+        self.assertContains(response, reverse('register'))
+
+    def test_register_page_renders_with_autofill_attributes(self):
+        response = self.client.get(reverse('register'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'autocomplete="username"')
+        self.assertContains(response, 'autocomplete="new-password"')
+        self.assertContains(response, 'Create account')
+
+    def test_register_creates_user_and_redirects_to_login(self):
+        response = self.client.post(
+            reverse('register'),
+            {
+                'username': 'newuser',
+                'password1': 'secure-password-123',
+                'password2': 'secure-password-123',
+            },
+        )
+        self.assertRedirects(response, reverse('login'))
+        self.assertTrue(
+            get_user_model().objects.filter(username='newuser').exists()
+        )
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_register_rejects_existing_username(self):
+        response = self.client.post(
+            reverse('register'),
+            {
+                'username': 'testuser',
+                'password1': 'another-password-123',
+                'password2': 'another-password-123',
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'A user with that username already exists.')
+        self.assertEqual(
+            get_user_model().objects.filter(username='testuser').count(), 1
+        )
+
+    def test_register_invalid_password_confirmation_shows_error(self):
+        response = self.client.post(
+            reverse('register'),
+            {
+                'username': 'newuser',
+                'password1': 'secure-password-123',
+                'password2': 'different-password-123',
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'password fields')
+        self.assertFalse(
+            get_user_model().objects.filter(username='newuser').exists()
+        )
 
     def test_login_success_redirects_to_notes(self):
         response = self.client.post(

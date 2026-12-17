@@ -5,7 +5,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.views.generic import CreateView, TemplateView, UpdateView, DeleteView
 
 from .models import Note, Category
-from .forms import NoteForm
+from .forms import NoteForm, RegisterForm
 from .ai_services import (
     transform_note_text,
     IMPROVE_SYSTEM_PROMPT,
@@ -13,6 +13,14 @@ from .ai_services import (
     SUMMARIZE_SYSTEM_PROMPT,
     EXTRACT_SKILLS_SYSTEM_PROMPT,
 )
+
+
+class RegisterView(CreateView):
+    """Create a user account and send the new user to the sign-in page."""
+
+    form_class = RegisterForm
+    template_name = "register.html"
+    success_url = reverse_lazy("login")
 
 
 class NotesView(LoginRequiredMixin, TemplateView):
