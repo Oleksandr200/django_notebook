@@ -1,10 +1,12 @@
 import json
 
 from django.conf import settings
-from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
-from django.shortcuts import render, get_object_or_404, redirect
-from django.views.decorators.http import require_POST
+from django.shortcuts import render, get_object_or_404
+from django.urls import reverse_lazy
+from django.views import View
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.views.generic import CreateView, TemplateView, UpdateView, DeleteView
 from openai import OpenAI, OpenAIError
 
 from .models import Note, Category
@@ -37,71 +39,70 @@ EXTRACT_SKILLS_SYSTEM_PROMPT = (
 )
 
 
-@login_required
-def notes(request):
-    notes = Note.objects.all().order_by("-created_at")
-    categories = Category.objects.all()
-    return render(request, "notes.html", {"notes": notes, "categories": categories})
+class NotesView(LoginRequiredMixin, TemplateView):
+    """View for displaying notes and categories."""
+
+    template_name = "notes.html"
+
+    def get(self, request):
+        notes = Note.objects.all().order_by("-created_at")
+        categories = Category.objects.all()
+        return render(
+            request, self.template_name, {"notes": notes, "categories": categories}
+        )
 
 
-@login_required
-def note_create(request):
-    if request.method == "POST":
-        form = NoteForm(request.POST)
-        if form.is_valid():
-            form.save()
-            return redirect("notes")
-    else:
-        form = NoteForm()
-    notes = Note.objects.all().order_by("-created_at")
-    categories = Category.objects.all()
+class NotesCreateView(LoginRequiredMixin, CreateView):
+    """View for creating and editing notes."""
 
-    return render(
-        request,
-        "notes.html",
-        {
-            "form": form,
-            "notes": notes,
-            "categories": categories,
-            "show_create_form": True,
-        },
-    )
+    model = Note
+    template_name = "notes.html"
+    form_class = NoteForm
+    success_url = reverse_lazy("notes")
+
+    def get_context_data(self):
+        context = super().get_context_data()
+
+        context.update(
+            {
+                "notes": Note.objects.all().order_by("-created_at"),
+                "categories": Category.objects.all(),
+                "show_create_form": True,
+            }
+        )
+        return context
 
 
-@login_required
-def note_edit(request, pk):
-    note = get_object_or_404(Note, pk=pk)
-    if request.method == "POST":
-        form = NoteForm(request.POST, instance=note)
-        if form.is_valid():
-            form.save()
-            print(f"Note updated: {note}")  # Debugging line
-    else:
-        form = NoteForm(instance=note)
-    notes = Note.objects.all().order_by("-created_at")
-    categories = Category.objects.all()
+class NotesEditView(LoginRequiredMixin, UpdateView):
+    """View for creating and editing notes."""
 
-    return render(
-        request,
-        "notes.html",
-        {
-            "form": form,
-            "note": note,
-            "notes": notes,
-            "categories": categories,
-            "category_id": note.category.id if note.category else None,
-            "show_edit_form": True,
-            "editing_note": note,
-        },
-    )
+    model = Note
+    form_class = NoteForm
+    template_name = "notes.html"
+    success_url = reverse_lazy("notes")
+
+    def get_context_data(self):
+        context = super().get_context_data()
+        note = get_object_or_404(Note, pk=self.kwargs["pk"])
+
+        context.update(
+            {
+                "note": note,
+                "notes": Note.objects.all().order_by("-created_at"),
+                "categories": Category.objects.all(),
+                "category_id": note.category.id if note.category else None,
+                "show_edit_form": True,
+                "editing_note": note,
+            }
+        )
+        return context
 
 
-@login_required
-@require_POST
-def note_delete(request, pk):
-    note = get_object_or_404(Note, pk=pk)
-    note.delete()
-    return redirect("notes")
+class NoteDeleteView(LoginRequiredMixin, DeleteView):
+    """View for deleting a note."""
+
+    model = Note
+    success_url = reverse_lazy("notes")
 
 
 def _transform_note_text(request, *, system_prompt, empty_error, action_label):
@@ -145,49 +146,49 @@ def _transform_note_text(request, *, system_prompt, empty_error, action_label):
     return JsonResponse({"text": result_text})
 
 
-@login_required
-@require_POST
-def note_improve(request):
+class NoteImproveView(LoginRequiredMixin, View):
     """Send note text to the OpenAI API and return the improved text as JSON."""
-    return _transform_note_text(
-        request,
-        system_prompt=IMPROVE_SYSTEM_PROMPT,
-        empty_error="Please enter some note text to improve.",
-        action_label="improve",
-    )
+
+    def post(self, request):
+        return _transform_note_text(
+            request,
+            system_prompt=IMPROVE_SYSTEM_PROMPT,
+            empty_error="Please enter some note text to improve.",
+            action_label="improve",
+        )
 
 
-@login_required
-@require_POST
-def note_translate_uk(request):
+class NoteTranslateUkView(LoginRequiredMixin, View):
     """Translate note text to Ukrainian using the configured OpenAI model."""
-    return _transform_note_text(
-        request,
-        system_prompt=TRANSLATE_UK_SYSTEM_PROMPT,
-        empty_error="Please enter some note text to translate.",
-        action_label="translate",
-    )
+
+    def post(self, request):
+        return _transform_note_text(
+            request,
+            system_prompt=TRANSLATE_UK_SYSTEM_PROMPT,
+            empty_error="Please enter some note text to translate.",
+            action_label="translate",
+        )
 
 
-@login_required
-@require_POST
-def note_summarize(request):
+class NoteSummarizeView(LoginRequiredMixin, View):
     """Summarize note text using the configured OpenAI model."""
-    return _transform_note_text(
-        request,
-        system_prompt=SUMMARIZE_SYSTEM_PROMPT,
-        empty_error="Please enter some note text to summarize.",
-        action_label="summarize",
-    )
+
+    def post(self, request):
+        return _transform_note_text(
+            request,
+            system_prompt=SUMMARIZE_SYSTEM_PROMPT,
+            empty_error="Please enter some note text to summarize.",
+            action_label="summarize",
+        )
 
 
-@login_required
-@require_POST
-def note_extract_skills(request):
+class NoteExtractSkillsView(LoginRequiredMixin, View):
     """Extract technical skills from a job vacancy note using the configured OpenAI model."""
-    return _transform_note_text(
-        request,
-        system_prompt=EXTRACT_SKILLS_SYSTEM_PROMPT,
-        empty_error="Please enter a job vacancy text to extract technical skills from.",
-        action_label="extract skills from",
-    )
+
+    def post(self, request):
+        return _transform_note_text(
+            request,
+            system_prompt=EXTRACT_SKILLS_SYSTEM_PROMPT,
+            empty_error="Please enter a job vacancy text to extract technical skills from.",
+            action_label="extract skills from",
+        )

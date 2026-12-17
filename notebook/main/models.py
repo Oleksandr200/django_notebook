@@ -3,7 +3,7 @@ from django.db import models
 
 class Note(models.Model):
     title = models.CharField(max_length=200, blank=True, null=False)
-    text = models.TextField(null=False, blank=True)
+    text = models.TextField(null=False, blank=False)
     category = models.ForeignKey(
         "Category", on_delete=models.SET_NULL, null=True, blank=True
     )
