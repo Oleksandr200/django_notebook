@@ -1,7 +1,7 @@
 from django.shortcuts import render, get_object_or_404
 from django.urls import reverse_lazy
 from django.views import View
-from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
 from django.views.generic import CreateView, TemplateView, UpdateView, DeleteView
 
 from .models import Note, Category
@@ -31,6 +31,7 @@ class NotesView(LoginRequiredMixin, TemplateView):
     def get(self, request):
         notes = Note.objects.all().order_by("-created_at")
         categories = Category.objects.all()
+        print(request.user.get_all_permissions())
         return render(
             request, self.template_name, {"notes": notes, "categories": categories}
         )
@@ -57,8 +58,10 @@ class NotesCreateView(LoginRequiredMixin, CreateView):
         return context
 
 
-class NotesEditView(LoginRequiredMixin, UpdateView):
+class NotesEditView(LoginRequiredMixin, PermissionRequiredMixin, UpdateView):
     """View for creating and editing notes."""
+
+    permission_required = "main.change_note"
 
     model = Note
     form_class = NoteForm
@@ -82,8 +85,10 @@ class NotesEditView(LoginRequiredMixin, UpdateView):
         return context
 
 
-class NoteDeleteView(LoginRequiredMixin, DeleteView):
+class NoteDeleteView(LoginRequiredMixin, PermissionRequiredMixin, DeleteView):
     """View for deleting a note."""
+
+    permission_required = "main.delete_note"
 
     http_method_names = ["post"]
     model = Note
