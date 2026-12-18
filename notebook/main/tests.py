@@ -18,7 +18,9 @@ class AuthenticationTests(TestCase):
             username='testuser',
             password='secure-password-123',
         )
-        self.note = Note.objects.create(title='Test note', text='Some content')
+        self.note = Note.objects.create(
+            user=self.user, title='Test note', text='Some content'
+        )
 
     def test_protected_views_redirect_anonymous_users_to_login(self):
         protected_urls = [
@@ -151,7 +153,20 @@ class NoteDeleteTests(TestCase):
             password='secure-password-123',
         )
         self.client.force_login(self.user)
-        self.note = Note.objects.create(title='Note to delete', text='Body')
+        self.note = Note.objects.create(
+            user=self.user, title='Note to delete', text='Body'
+        )
+
+    def test_authenticated_user_can_create_note(self):
+        response = self.client.post(
+            reverse('note_create'),
+            {'title': 'Created note', 'text': 'Created content', 'category': ''},
+        )
+
+        self.assertRedirects(response, reverse('notes'))
+        note = Note.objects.get(title='Created note')
+        self.assertEqual(note.user, self.user)
+        self.assertEqual(note.text, 'Created content')
 
     def test_create_page_does_not_show_delete_button(self):
         response = self.client.get(reverse('note_create'))
@@ -187,7 +202,7 @@ class NoteImproveTests(TestCase):
             username='testuser',
             password='secure-password-123',
         )
-        self.note = Note.objects.create(title='Draft', text='raw note text')
+        self.note = Note.objects.create(user=self.user, title='Draft', text='raw note text')
         self.url = reverse('note_improve')
 
     def test_improve_requires_authentication(self):
@@ -287,7 +302,7 @@ class NoteTranslateUkTests(TestCase):
             username='testuser',
             password='secure-password-123',
         )
-        self.note = Note.objects.create(title='Draft', text='Hello world')
+        self.note = Note.objects.create(user=self.user, title='Draft', text='Hello world')
         self.url = reverse('note_translate_uk')
 
     def test_translate_requires_authentication(self):
@@ -389,7 +404,9 @@ class NoteSummarizeTests(TestCase):
             username='testuser',
             password='secure-password-123',
         )
-        self.note = Note.objects.create(title='Long note', text='Long detailed note text')
+        self.note = Note.objects.create(
+            user=self.user, title='Long note', text='Long detailed note text'
+        )
         self.url = reverse('note_summarize')
 
     def test_summarize_requires_authentication(self):
@@ -495,6 +512,7 @@ class NoteExtractSkillsTests(TestCase):
             password='secure-password-123',
         )
         self.note = Note.objects.create(
+            user=self.user,
             title='Backend Vacancy',
             text='Looking for Python, Django, PostgreSQL, and Docker experience.',
         )
@@ -609,7 +627,7 @@ class StaticFetchAiScriptTests(TestCase):
             username='testuser',
             password='secure-password-123',
         )
-        self.note = Note.objects.create(title='Test', text='Body')
+        self.note = Note.objects.create(user=self.user, title='Test', text='Body')
 
     def test_editor_pages_include_static_fetch_ai_script_and_textarea_id(self):
         self.client.force_login(self.user)

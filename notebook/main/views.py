@@ -1,7 +1,7 @@
 from django.shortcuts import render, get_object_or_404
 from django.urls import reverse_lazy
 from django.views import View
-from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.views.generic import CreateView, TemplateView, UpdateView, DeleteView
 
 from .models import Note, Category
@@ -29,9 +29,8 @@ class NotesView(LoginRequiredMixin, TemplateView):
     template_name = "notes.html"
 
     def get(self, request):
-        notes = Note.objects.all().order_by("-created_at")
+        notes = Note.objects.filter(user=self.request.user).order_by("-created_at")
         categories = Category.objects.all()
-        print(request.user.get_all_permissions())
         return render(
             request, self.template_name, {"notes": notes, "categories": categories}
         )
@@ -45,12 +44,18 @@ class NotesCreateView(LoginRequiredMixin, CreateView):
     form_class = NoteForm
     success_url = reverse_lazy("notes")
 
+    def form_valid(self, form):
+        form.instance.user = self.request.user
+        return super().form_valid(form)
+
     def get_context_data(self):
         context = super().get_context_data()
 
         context.update(
             {
-                "notes": Note.objects.all().order_by("-created_at"),
+                "notes": Note.objects.filter(user=self.request.user).order_by(
+                    "-created_at"
+                ),
                 "categories": Category.objects.all(),
                 "show_create_form": True,
             }
@@ -58,10 +63,8 @@ class NotesCreateView(LoginRequiredMixin, CreateView):
         return context
 
 
-class NotesEditView(LoginRequiredMixin, PermissionRequiredMixin, UpdateView):
+class NotesEditView(LoginRequiredMixin, UpdateView):
     """View for creating and editing notes."""
-
-    permission_required = "main.change_note"
 
     model = Note
     form_class = NoteForm
@@ -75,7 +78,9 @@ class NotesEditView(LoginRequiredMixin, PermissionRequiredMixin, UpdateView):
         context.update(
             {
                 "note": note,
-                "notes": Note.objects.all().order_by("-created_at"),
+                "notes": Note.objects.filter(user=self.request.user).order_by(
+                    "-created_at"
+                ),
                 "categories": Category.objects.all(),
                 "category_id": note.category.id if note.category else None,
                 "show_edit_form": True,
@@ -85,10 +90,8 @@ class NotesEditView(LoginRequiredMixin, PermissionRequiredMixin, UpdateView):
         return context
 
 
-class NoteDeleteView(LoginRequiredMixin, PermissionRequiredMixin, DeleteView):
+class NoteDeleteView(LoginRequiredMixin, DeleteView):
     """View for deleting a note."""
-
-    permission_required = "main.delete_note"
 
     http_method_names = ["post"]
     model = Note
