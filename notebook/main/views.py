@@ -1,11 +1,11 @@
-from django.shortcuts import render, get_object_or_404
+from django.shortcuts import get_object_or_404, render
 from django.urls import reverse_lazy
 from django.views import View
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.views.generic import CreateView, TemplateView, UpdateView, DeleteView
 
 from .models import Note, Category
-from .forms import NoteForm, RegisterForm
+from .forms import CategoryForm, NoteForm, RegisterForm
 from .ai_services import (
     transform_note_text,
     IMPROVE_SYSTEM_PROMPT,
@@ -30,10 +30,49 @@ class NotesView(LoginRequiredMixin, TemplateView):
 
     def get(self, request):
         notes = Note.objects.filter(user=self.request.user).order_by("-created_at")
-        categories = Category.objects.all()
+        categories = Category.objects.filter(user=self.request.user)
         return render(
-            request, self.template_name, {"notes": notes, "categories": categories}
+            request,
+            self.template_name,
+            {
+                "notes": notes,
+                "categories": categories,
+                "category_form": CategoryForm(),
+            },
         )
+
+
+class CategoryCreateView(LoginRequiredMixin, CreateView):
+    """Create a category for the signed-in user from the notes sidebar modal."""
+
+    model = Category
+    form_class = CategoryForm
+    template_name = "notes.html"
+    success_url = reverse_lazy("notes")
+
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        setattr(form, "user", self.request.user)
+        form.instance.user = self.request.user
+        return form
+
+    def form_valid(self, form):
+        form.instance.user = self.request.user
+        return super().form_valid(form)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(
+            {
+                "notes": Note.objects.filter(user=self.request.user).order_by(
+                    "-created_at"
+                ),
+                "categories": Category.objects.filter(user=self.request.user),
+                "category_form": context["form"],
+                "show_category_modal": True,
+            }
+        )
+        return context
 
 
 class NotesCreateView(LoginRequiredMixin, CreateView):
@@ -48,6 +87,15 @@ class NotesCreateView(LoginRequiredMixin, CreateView):
         form.instance.user = self.request.user
         return super().form_valid(form)
 
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        setattr(
+            form.fields["category"],
+            "queryset",
+            Category.objects.filter(user=self.request.user),
+        )
+        return form
+
     def get_context_data(self):
         context = super().get_context_data()
 
@@ -56,7 +104,8 @@ class NotesCreateView(LoginRequiredMixin, CreateView):
                 "notes": Note.objects.filter(user=self.request.user).order_by(
                     "-created_at"
                 ),
-                "categories": Category.objects.all(),
+                "categories": Category.objects.filter(user=self.request.user),
+                "category_form": CategoryForm(),
                 "show_create_form": True,
             }
         )
@@ -71,9 +120,23 @@ class NotesEditView(LoginRequiredMixin, UpdateView):
     template_name = "notes.html"
     success_url = reverse_lazy("notes")
 
+    def get_queryset(self):
+        return Note.objects.filter(user=self.request.user)
+
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        setattr(
+            form.fields["category"],
+            "queryset",
+            Category.objects.filter(user=self.request.user),
+        )
+        return form
+
     def get_context_data(self):
         context = super().get_context_data()
-        note = get_object_or_404(Note, pk=self.kwargs["pk"])
+        note = get_object_or_404(
+            Note.objects.filter(user=self.request.user), pk=self.kwargs["pk"]
+        )
 
         context.update(
             {
@@ -81,7 +144,8 @@ class NotesEditView(LoginRequiredMixin, UpdateView):
                 "notes": Note.objects.filter(user=self.request.user).order_by(
                     "-created_at"
                 ),
-                "categories": Category.objects.all(),
+                "categories": Category.objects.filter(user=self.request.user),
+                "category_form": CategoryForm(),
                 "category_id": note.category.id if note.category else None,
                 "show_edit_form": True,
                 "editing_note": note,
@@ -96,6 +160,9 @@ class NoteDeleteView(LoginRequiredMixin, DeleteView):
     http_method_names = ["post"]
     model = Note
     success_url = reverse_lazy("notes")
+
+    def get_queryset(self):
+        return Note.objects.filter(user=self.request.user)
 
 
 class NoteImproveView(LoginRequiredMixin, View):

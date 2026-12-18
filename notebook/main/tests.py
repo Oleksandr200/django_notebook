@@ -9,7 +9,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from openai import OpenAIError
 
-from .models import Note
+from .models import Category, Note
 
 
 class AuthenticationTests(TestCase):
@@ -155,6 +155,44 @@ class NoteDeleteTests(TestCase):
         self.client.force_login(self.user)
         self.note = Note.objects.create(
             user=self.user, title='Note to delete', text='Body'
+        )
+
+    def test_category_modal_is_rendered(self):
+        response = self.client.get(reverse('notes'))
+        self.assertContains(response, '+ New Category')
+        self.assertContains(response, 'id="new-category-modal"')
+        self.assertContains(response, f'action="{reverse("category_create")}"')
+
+    def test_authenticated_user_can_create_category(self):
+        response = self.client.post(
+            reverse('category_create'), {'name': 'Work'}
+        )
+        self.assertRedirects(response, reverse('notes'))
+        category = Category.objects.get(name='Work')
+        self.assertEqual(category.user, self.user)
+
+    def test_different_users_can_create_categories_with_same_name(self):
+        other_user = get_user_model().objects.create_user(
+            username='otheruser', password='secure-password-123'
+        )
+        Category.objects.create(user=self.user, name='Shared')
+        self.client.force_login(other_user)
+
+        response = self.client.post(
+            reverse('category_create'), {'name': 'Shared'}
+        )
+
+        self.assertRedirects(response, reverse('notes'))
+        self.assertEqual(Category.objects.filter(name='Shared').count(), 2)
+
+    def test_category_creation_requires_authentication(self):
+        self.client.logout()
+        response = self.client.post(
+            reverse('category_create'), {'name': 'Private'}
+        )
+        self.assertRedirects(
+            response,
+            f"{reverse('login')}?next={reverse('category_create')}",
         )
 
     def test_authenticated_user_can_create_note(self):

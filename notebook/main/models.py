@@ -2,7 +2,7 @@ from django.db import models
 
 
 class Note(models.Model):
-    user = models.ForeignKey("auth.User", on_delete=models.CASCADE)
+    user = models.ForeignKey("auth.User", on_delete=models.PROTECT)
     title = models.CharField(max_length=200, blank=True, null=False)
     text = models.TextField(null=False, blank=False)
     category = models.ForeignKey(
@@ -15,7 +15,8 @@ class Note(models.Model):
 
 
 class Category(models.Model):
-    name = models.CharField(max_length=100, unique=True)
+    user = models.ForeignKey("auth.User", on_delete=models.PROTECT)
+    name = models.CharField(max_length=100)
 
     def __str__(self):
         return self.name

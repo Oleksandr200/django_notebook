@@ -12,6 +12,7 @@ from .views import (
     NotesEditView,
     NoteImproveView,
     RegisterView,
+    CategoryCreateView,
 )
 
 urlpatterns = [
@@ -28,6 +29,7 @@ urlpatterns = [
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("", NotesView.as_view(), name="notes"),
     path("new/", NotesCreateView.as_view(), name="note_create"),
+    path("categories/new/", CategoryCreateView.as_view(), name="category_create"),
     path("edit/<int:pk>", NotesEditView.as_view(), name="note_edit"),
     path("delete/<int:pk>", NoteDeleteView.as_view(), name="note_delete"),
     path("improve/", NoteImproveView.as_view(), name="note_improve"),

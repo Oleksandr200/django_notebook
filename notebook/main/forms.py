@@ -1,6 +1,6 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
-from .models import Note
+from .models import Category, Note
 
 
 class LoginForm(AuthenticationForm):
@@ -74,6 +74,7 @@ class RegisterForm(UserCreationForm):
 
 
 class NoteForm(forms.ModelForm):
+
     class Meta:
         model = Note
         fields = ["title", "text", "category"]
@@ -89,4 +90,19 @@ class NoteForm(forms.ModelForm):
                 }
             ),
             "category": forms.Select(attrs={"class": "form-select mb-3"}),
+        }
+
+
+class CategoryForm(forms.ModelForm):
+    class Meta:
+        model = Category
+        fields = ["name"]
+        widgets = {
+            "name": forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "Category name",
+                    "autocomplete": "off",
+                }
+            )
         }
